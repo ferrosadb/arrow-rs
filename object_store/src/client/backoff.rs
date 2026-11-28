@@ -56,7 +56,7 @@ pub(crate) struct Backoff {
     next_backoff_secs: f64,
     max_backoff_secs: f64,
     base: f64,
-    rng: Option<Box<dyn RngCore + Sync + Send>>,
+    rng: Option<Box<dyn Rng + Sync + Send>>,
 }
 
 impl std::fmt::Debug for Backoff {
@@ -78,10 +78,10 @@ impl Backoff {
 
     /// Creates a new `Backoff` with the optional `rng`
     ///
-    /// Used [`rand::thread_rng()`] if no rng provided
+    /// Used [`rand::rng()`] if no rng provided
     pub(crate) fn new_with_rng(
         config: &BackoffConfig,
-        rng: Option<Box<dyn RngCore + Sync + Send>>,
+        rng: Option<Box<dyn Rng + Sync + Send>>,
     ) -> Self {
         let init_backoff = config.init_backoff.as_secs_f64();
         Self {
@@ -98,8 +98,8 @@ impl Backoff {
         let range = self.init_backoff..(self.next_backoff_secs * self.base);
 
         let rand_backoff = match self.rng.as_mut() {
-            Some(rng) => rng.gen_range(range),
-            None => thread_rng().gen_range(range),
+            Some(rng) => rng.random_range(range),
+            None => rand::rng().random_range(range),
         };
 
         let next_backoff = self.max_backoff_secs.min(rand_backoff);
@@ -110,7 +110,37 @@ impl Backoff {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::rngs::mock::StepRng;
+
+    /// Deterministic test RNG: yields `x`, then `x + increment`, `x + 2*increment`, ...
+    ///
+    /// `rand` 0.10 made its own `StepRng` private to its test module, so this is a
+    /// local equivalent. Only the `Rng` surface `Backoff` needs is implemented.
+    #[derive(Clone)]
+    struct StepRng(u64, u64);
+
+    impl StepRng {
+        fn new(x: u64, increment: u64) -> Self {
+            Self(x, increment)
+        }
+    }
+
+    impl rand::TryRng for StepRng {
+        type Error = core::convert::Infallible;
+
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            self.try_next_u64().map(|x| x as u32)
+        }
+
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            let res = self.0;
+            self.0 = self.0.wrapping_add(self.1);
+            Ok(res)
+        }
+
+        fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+            rand::rand_core::utils::fill_bytes_via_next_word(dst, || self.try_next_u64())
+        }
+    }
 
     #[test]
     fn test_backoff() {

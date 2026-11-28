@@ -474,7 +474,7 @@ impl fmt::Display for FormattedDuration {
 mod tests {
     use super::{format_duration, parse_duration};
     use rand::rngs::StdRng;
-    use rand::{Rng, SeedableRng};
+    use rand::{Rng, RngExt, SeedableRng};
     use std::time::Duration;
 
     /// Compare one input with humantime: same value, or the same error
@@ -559,31 +559,31 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(7);
         for _ in 0..20_000 {
             let mut input = String::new();
-            for _ in 0..rng.gen_range(1..=4) {
-                if rng.gen_bool(0.3) {
+            for _ in 0..rng.random_range(1..=4) {
+                if rng.random_bool(0.3) {
                     input.push(' ');
                 }
-                let digits: u64 = match rng.gen_range(0..4) {
-                    0 => rng.gen_range(0..10),
-                    1 => rng.gen_range(0..100_000),
-                    2 => rng.gen(),
-                    _ => rng.gen_range(0..u64::MAX / 1_000_000),
+                let digits: u64 = match rng.random_range(0..4) {
+                    0 => rng.random_range(0..10),
+                    1 => rng.random_range(0..100_000),
+                    2 => rng.random(),
+                    _ => rng.random_range(0..u64::MAX / 1_000_000),
                 };
                 input.push_str(&digits.to_string());
-                if rng.gen_bool(0.2) {
+                if rng.random_bool(0.2) {
                     input.push('.');
-                    input.push_str(&rng.gen_range(0..1_000_000u32).to_string());
+                    input.push_str(&rng.random_range(0..1_000_000u32).to_string());
                 }
-                if rng.gen_bool(0.3) {
+                if rng.random_bool(0.3) {
                     input.push(' ');
                 }
-                input.push_str(UNITS[rng.gen_range(0..UNITS.len())]);
+                input.push_str(UNITS[rng.random_range(0..UNITS.len())]);
             }
             check_parse(&input);
             // and a random single-character corruption
             let mut chars: Vec<char> = input.chars().collect();
-            let i = rng.gen_range(0..chars.len());
-            chars[i] = ['.', ' ', '0', 'x', '-', 'µ', '9', 's'][rng.gen_range(0..8)];
+            let i = rng.random_range(0..chars.len());
+            chars[i] = ['.', ' ', '0', 'x', '-', 'µ', '9', 's'][rng.random_range(0..8)];
             check_parse(&chars.into_iter().collect::<String>());
         }
     }
@@ -611,15 +611,15 @@ mod tests {
         }
         let mut rng = StdRng::seed_from_u64(11);
         for _ in 0..20_000 {
-            let secs = match rng.gen_range(0..3) {
-                0 => rng.gen_range(0..100_000),
-                1 => rng.gen_range(0..100_000_000),
-                _ => rng.gen_range(0..253_370_764_800),
+            let secs = match rng.random_range(0..3) {
+                0 => rng.random_range(0..100_000),
+                1 => rng.random_range(0..100_000_000),
+                _ => rng.random_range(0..253_370_764_800),
             };
-            let nanos = match rng.gen_range(0..3) {
+            let nanos = match rng.random_range(0..3) {
                 0 => 0,
-                1 => rng.gen_range(0..1_000) * 1_000_000,
-                _ => rng.gen_range(0..1_000_000_000),
+                1 => rng.random_range(0..1_000) * 1_000_000,
+                _ => rng.random_range(0..1_000_000_000),
             };
             check_format(Duration::new(secs, nanos));
         }

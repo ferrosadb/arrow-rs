@@ -782,7 +782,7 @@ mod tests {
     use super::*;
     use chrono::{NaiveDateTime, SecondsFormat, TimeZone, Utc};
     use rand::rngs::StdRng;
-    use rand::{Rng, SeedableRng};
+    use rand::{Rng, RngExt, SeedableRng};
 
     type Oracle = fn(&str) -> Result<(i64, u32), chrono::format::ParseError>;
     type Ours = fn(&str) -> ParseResult<Timestamp>;
@@ -1071,17 +1071,17 @@ mod tests {
 
     fn mutate(rng: &mut StdRng, input: &str) -> String {
         let mut chars: Vec<char> = input.chars().collect();
-        for _ in 0..rng.gen_range(1..=3) {
-            let c = ALPHABET[rng.gen_range(0..ALPHABET.len())];
-            match rng.gen_range(0..3) {
+        for _ in 0..rng.random_range(1..=3) {
+            let c = ALPHABET[rng.random_range(0..ALPHABET.len())];
+            match rng.random_range(0..3) {
                 0 if !chars.is_empty() => {
-                    let i = rng.gen_range(0..chars.len());
+                    let i = rng.random_range(0..chars.len());
                     chars[i] = c;
                 }
                 1 if !chars.is_empty() => {
-                    chars.remove(rng.gen_range(0..chars.len()));
+                    chars.remove(rng.random_range(0..chars.len()));
                 }
-                _ => chars.insert(rng.gen_range(0..=chars.len()), c),
+                _ => chars.insert(rng.random_range(0..=chars.len()), c),
             }
         }
         chars.into_iter().collect()
@@ -1099,21 +1099,21 @@ mod tests {
         ];
         let mut compared = 0usize;
         for _ in 0..4_000 {
-            let secs = rng.gen_range(-62_135_596_800i64..253_402_300_800);
-            let nanos = rng.gen_range(0..1_000_000_000u32);
+            let secs = rng.random_range(-62_135_596_800i64..253_402_300_800);
+            let nanos = rng.random_range(0..1_000_000_000u32);
             let dt = Utc.timestamp_opt(secs, nanos).unwrap();
             let generated = [
                 dt.to_rfc2822(),
-                dt.to_rfc3339_opts(SecondsFormat::AutoSi, rng.gen()),
+                dt.to_rfc3339_opts(SecondsFormat::AutoSi, rng.random()),
                 dt.format("%a, %d %h %Y %T GMT").to_string(),
                 dt.format("%Y-%m-%d %H:%M:%S.%6f").to_string(),
             ];
             for ((cases, ours, oracle), valid) in suites.iter().zip(&generated) {
                 compared += usize::from(check(valid, *ours, *oracle));
-                let seed = if rng.gen_bool(0.5) {
+                let seed = if rng.random_bool(0.5) {
                     valid.as_str()
                 } else {
-                    cases[rng.gen_range(0..cases.len())]
+                    cases[rng.random_range(0..cases.len())]
                 };
                 for _ in 0..4 {
                     compared += usize::from(check(&mutate(&mut rng, seed), *ours, *oracle));
@@ -1136,7 +1136,7 @@ mod tests {
         ];
         // exclusive of jiff's extreme seconds, which only allow some nanoseconds
         let (min, max) = (Timestamp::MIN.as_second() + 1, Timestamp::MAX.as_second());
-        let random = (0..2_000).map(|_| rng.gen_range(min..max));
+        let random = (0..2_000).map(|_| rng.random_range(min..max));
         for secs in fixed.into_iter().chain(random) {
             for nanos in [0u32, 500_000_000, 123_000, 1, 999_999_999] {
                 let c = Utc.timestamp_opt(secs, nanos).unwrap();

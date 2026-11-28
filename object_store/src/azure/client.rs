@@ -36,7 +36,7 @@ use base64::Engine;
 use bytes::{Buf, Bytes};
 use hyper::http::HeaderName;
 use jiff::Timestamp;
-use rand::Rng as _;
+use rand::RngExt as _;
 use reqwest::{
     header::{HeaderMap, HeaderValue, CONTENT_LENGTH, CONTENT_TYPE, IF_MATCH, IF_NONE_MATCH},
     Client as ReqwestClient, Method, RequestBuilder, Response,
@@ -560,7 +560,7 @@ impl AzureClient {
         _part_idx: usize,
         payload: PutPayload,
     ) -> Result<PartId> {
-        let part_idx = u128::from_be_bytes(rand::thread_rng().gen());
+        let part_idx = u128::from_be_bytes(rand::rng().random());
         let content_id = format!("{part_idx:032x}");
         let block_id = BASE64_STANDARD.encode(&content_id);
 
@@ -672,7 +672,7 @@ impl AzureClient {
         let credential = self.get_credential().await?;
 
         // https://www.ietf.org/rfc/rfc2046
-        let random_bytes = rand::random::<[u8; 16]>(); // 128 bits
+        let random_bytes = rand::rng().random::<[u8; 16]>(); // 128 bits
         let boundary = format!("batch_{}", BASE64_STANDARD_NO_PAD.encode(random_bytes));
 
         let body_bytes = self.build_bulk_delete_body(&boundary, &paths, &credential);
